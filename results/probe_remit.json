@@ -1,0 +1,16 @@
+[
+ "Remit 0x7fEE790CF3beE126cfF732D20058ff3c40299657 (court = pchg for this probe), TestUSD 0x77bb1238B1C5283e0678fd17642AD55Fcc60d38a, Permit2 0x000000000022D473030F116dDEE9F6B43aC78BA3",
+ "  PASS  Remit computes the same EIP-712 digest as the payer signs for Permit2",
+ "  PASS  a stranger opens the promise with the payer's signature",
+ "  PASS  the same promise cannot be opened twice",
+ "  PASS  MET: Permit2 moves 10 tUSD straight from the payer to the payee, and the case is PAID",
+ "  PASS  a settled case cannot be settled again",
+ "  PASS  NOT_MET: nothing moves, the case is closed",
+ "  PASS  a payer who revokes the nonce after opening is recorded DEFAULTED, in the open",
+ "  PASS  a promise with its condition changed after signing is refused",
+ "  PASS  a promise with another payee is refused",
+ "  PASS  a promise for more money than signed is refused",
+ "  PASS  a promise whose nonce the payer already revoked cannot be opened",
+ "  PASS  a permit that would expire before the court can settle is refused",
+ "  PASS  only the court settles"
+]

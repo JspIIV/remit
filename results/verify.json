@@ -1,0 +1,40 @@
+{
+  "checked_at": "2026-11-28T15:46:23.287Z",
+  "permit2": {
+    "address": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    "bytes": 9152,
+    "differing_runs": [
+      [
+        6975,
+        6976
+      ],
+      [
+        6983,
+        7014
+      ]
+    ],
+    "chain_id": 4221,
+    "domain_separator_matches_4221": true,
+    "match": true
+  },
+  "evm": {
+    "Remit": {
+      "address": "0xb40B902Be83972b4b5982c59Ca49B95E02791eBc",
+      "match": true,
+      "immutables": [
+        "0xbdb591cddd787956a4fb17a8f4c325366525efd2",
+        "0xbdb591cddd787956a4fb17a8f4c325366525efd2"
+      ]
+    },
+    "TestUSD": {
+      "address": "0xA46da737f9af7EeBB993AC7F0683765E38f102a1",
+      "match": true,
+      "immutables": []
+    }
+  },
+  "court": {
+    "address": "0x77F4097C78a2618b92912Db960A686B4D6eaD209",
+    "sha256": "0fcf6fb557aa8d118a61e0c0fc09f9cef61d30dade951de84b25b80653f00f5c",
+    "match": true
+  }
+}

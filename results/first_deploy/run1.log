@@ -1,0 +1,13 @@
+Remit, proven on GenLayer Chain and Bradbury with Uniswap's Permit2
+  Remit 0x1337687BF0f58Ce691F8Fe6464f96E8E7C48eA78 | court 0xE7F495dCB0b2ad6f9cAF251553798b6478D32da4 | Permit2 0x000000000022D473030F116dDEE9F6B43aC78BA3 | payer padv 0x80519c53f10D731e4FF83A7d9ACd69cF98da6258 | payee ppub 0x0b57877ec84D96b672CD47D8Ea4424283fDB9F6C
+
+opening the promises
+  PASS  four promises are open on Remit, each under the payer's own signature, with nothing locked | the payer still holds 100 tUSD
+  PASS  a promise opened with its condition changed after signing is refused
+  PASS  a promise opened for more than the payer signed is refused
+  PASS  a promise opened with another payee is refused
+  PASS  only the court settles
+
+rulings before the due date
+    MET: no ruling stored (ACCEPTED); asking again
+    MET: no ruling stored (ACCEPTED); asking again

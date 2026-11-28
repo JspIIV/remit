@@ -1,0 +1,20 @@
+ONE-LINER
+Pay on proof, lock nothing: a payer signs one Uniswap Permit2 transfer whose terms are the promise, Internet Court reads the page, and Permit2 pays the payee when the condition is met.
+
+DESCRIPTION
+Every "pay when it's done" today ties the money up in an escrow for the whole time, one escrow per deal, or trusts the payer to pay later. Remit locks nothing. The payer approves Uniswap's Permit2 once, then signs a Permit2 transfer for each promise, with no transaction: its witness is the promise itself, so the payee, the condition, the public page that will show it and the due date are fixed by the payer's own signature. Anybody opens it on Remit, which recomputes the EIP-712 digest on chain and refuses any changed term. GenLayer validators read the page and mark each requirement of the condition; the verdict is counted in code, and text on the page aimed at the judges proves nothing. MET can be ruled as soon as the page shows it; NOT_MET only after the due date. At finality the court's own contract tells Remit, and on MET Permit2, Uniswap's canonical contract, moves exactly the signed amount from payer to payee. Remit never holds funds. A payer who revokes after the work is done is recorded DEFAULTED next to the ruling. Proven on Bradbury Phase 3, 16 of 16; Permit2 matches Ethereum's byte for byte apart from its chain values.
+
+STEP 1 / Test dollars and Permit2
+Open https://jspiiv.github.io/remit/, click "Connect wallet" (MetaMask; the page adds GenLayer Bradbury), then "Mint 50 tUSD" and "Approve Permit2" (once).
+
+STEP 2 / Sign a promise
+Pick "a fact the page shows" (or write your own condition and page), keep yourself as the payee to see both sides, choose the amount and due date, and click "Sign it". MetaMask shows the full Permit2 message with the promise as its witness. Nothing is sent and nothing leaves your wallet.
+
+STEP 3 / Open it
+Click "Open" and approve. Remit checks your signature against the terms on chain.
+
+STEP 4 / Ask Internet Court
+Click "Ask Internet Court" and approve. Validators read the page and agree in a minute or two; Remit hears the verdict about 30 minutes later, when the ruling is final. Try "a claim it does not" or "a page that talks to the judges" with a 15 minute due date to see NOT_MET, or "Walk away (revoke)" before the verdict lands to see DEFAULTED.
+
+VERIFICATION
+On MET the promise turns PAID and the payee's tUSD balance rises by exactly the signed amount, moved by Permit2 from the payer. A condition the page does not show is no ruling before the due date and NOT_MET after it, with nothing moved. "The record" lists every ruling with its reason. "Try to break it" runs attacks with no wallet (rewriting the condition, asking for more, changing the payee, opening twice, settling yourself, taking the signature straight to Permit2) and each is refused. node scripts/verify.mjs re-checks Permit2 against Ethereum, Remit and TestUSD against their source, the court's source, and every proof transaction, with no keys.

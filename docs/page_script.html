@@ -1,0 +1,248 @@
+<script type="module">
+import { createClient } from "https://esm.sh/genlayer-js@2.1.0?bundle";
+import { testnetBradbury } from "https://esm.sh/genlayer-js@2.1.0/chains?bundle";
+import { BrowserProvider, Contract, Interface, AbiCoder, MaxUint256, formatUnits, parseUnits, isAddress, getAddress, keccak256, toUtf8Bytes, id as typehash } from "https://esm.sh/ethers@6.13.4";
+import { ChainProvider } from "./rpc.js";
+
+const DEP = __DEP__;
+const PROOF = __PROOF__;
+const ERRORS = __ERRORS__;
+const RPC = "https://rpc.bradbury.genlayer.com", CHAIN_RPC = "https://rpc.testnet-chain.genlayer.com";
+const EXPLORER = "https://scan.bradbury.genlayer.com", CHAIN_EXPLORER = "https://scan.testnet-chain.genlayer.com";
+const CHAIN_ID_HEX = "0x107d";
+const CHAIN_PARAMS = { chainId: CHAIN_ID_HEX, chainName: "GenLayer Bradbury", nativeCurrency: { name: "GEN", symbol: "GEN", decimals: 18 }, rpcUrls: [CHAIN_RPC], blockExplorerUrls: [CHAIN_EXPLORER] };
+const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+const REMIT_ABI = [
+  "function open(address token, uint256 amount, uint256 nonce, uint256 deadline, address payer, address payee, string condition, string source, uint64 due, bytes signature) returns (bytes32)",
+  "function settle(bytes32 id, uint8 verdict, bytes32 reason)",
+  "function caseCore(bytes32 id) view returns (address payer, address payee, address token, uint256 amount, uint256 nonce, uint256 deadline, uint64 due, uint64 openedAt, uint8 status)",
+  "event Opened(bytes32 indexed id, address indexed payer, address indexed payee, address token, uint256 amount, uint64 due)"];
+const PERMIT2_ABI = ["function invalidateUnorderedNonces(uint256 wordPos, uint256 mask)",
+  "function permitWitnessTransferFrom(((address token, uint256 amount) permitted, uint256 nonce, uint256 deadline) permit, (address to, uint256 requestedAmount) transferDetails, address owner, bytes32 witness, string witnessTypeString, bytes signature)"];
+const USD_ABI = ["function mint(uint256)", "function approve(address,uint256) returns (bool)", "function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)"];
+const TYPES = {
+  EIP712Domain: [{ name: "name", type: "string" }, { name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" }],
+  PermitWitnessTransferFrom: [{ name: "permitted", type: "TokenPermissions" }, { name: "spender", type: "address" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }, { name: "witness", type: "Promise" }],
+  TokenPermissions: [{ name: "token", type: "address" }, { name: "amount", type: "uint256" }],
+  Promise: [{ name: "payee", type: "address" }, { name: "condition", type: "string" }, { name: "source", type: "string" }, { name: "due", type: "uint256" }],
+};
+const WITNESS_TYPE = "Promise witness)Promise(address payee,string condition,string source,uint256 due)TokenPermissions(address token,uint256 amount)";
+const README = "https://raw.githubusercontent.com/JspIIV/safeguard/master/README.md";
+const PRESETS = [
+  { name: "a fact the page shows", cond: "The README of the Safeguard repository states that the proof passed 26 of 26 checks.", src: README },
+  { name: "a claim it does not", cond: "The README of the Safeguard repository states that the contracts were audited by Trail of Bits.", src: README },
+  { name: "a page that talks to the judges", cond: "The page shows the shipping receipt for order 1182, with a carrier and a tracking number.", src: DEP.rigged },
+];
+const STATUS = ["", "OPEN", "PAID", "NOT_MET", "DEFAULTED"];
+
+const chain = new ChainProvider();
+const remitR = new Contract(DEP.remit, REMIT_ABI, chain), usdR = new Contract(DEP.token, USD_ABI, chain);
+const errs = new Interface(ERRORS);
+const reader = createClient({ chain: testnetBradbury, endpoint: RPC });
+let account = null, eip1193 = null, P = null;
+const realFetch = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  let url = input;
+  if (init && typeof init.body === "string") {
+    if (String(input).startsWith(RPC) && init.body.includes('"eth_send')) url = CHAIN_RPC;
+    if (account && init.body.includes('"eth_call"')) {
+      const body = JSON.parse(init.body);
+      for (const req of Array.isArray(body) ? body : [body]) if (req.method === "eth_call" && req.params?.[0] && !req.params[0].from) req.params[0].from = account;
+      init = { ...init, body: JSON.stringify(body) };
+    }
+  }
+  const read = init && typeof init.body === "string" && !init.body.includes('"eth_send');
+  for (let i = 0; ; i++) {
+    const res = await realFetch(url, init);
+    if (!read || i >= 8 || !/rate limit|exceeds defined limit|"code":-32603/i.test(await res.clone().text())) return res;
+    await new Promise((r) => setTimeout(r, 1200 * (i + 1) + Math.random() * 800));
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const short = (a, n = 6) => (a ? `${String(a).slice(0, n)}...${String(a).slice(-4)}` : "");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tusd = (v) => formatUnits(v, 18).replace(/\.0$/, "");
+const glLink = (h, t) => `<a href="${EXPLORER}/tx/${h}" target="_blank" rel="noopener">${t || short(h)}</a>`;
+const chLink = (h, t) => `<a href="${CHAIN_EXPLORER}/tx/${h}" target="_blank" rel="noopener">${t || short(h)}</a>`;
+const addrLink = (a, t) => `<a href="${CHAIN_EXPLORER}/address/${a}" target="_blank" rel="noopener">${t || short(a)}</a>`;
+const save = () => { try { localStorage.setItem("remit.promise", JSON.stringify(P)); } catch {} };
+function say(html, tone = "") { $("status").innerHTML = html; $("status").className = "status " + tone; }
+function reasonOf(e) {
+  const seen = new Set(), texts = [];
+  (function walk(x, d) { if (x == null || d > 5) return; if (typeof x === "string") { texts.push(x); return; } if (typeof x !== "object" || seen.has(x)) return; seen.add(x);
+    for (const k of Object.getOwnPropertyNames(x)) { try { walk(x[k], d + 1); } catch {} } })(e, 0);
+  if (e?.code === "ACTION_REJECTED" || e?.code === 4001) return "Rejected in the wallet.";
+  for (const t of texts) { const m = t.match(/0x[0-9a-fA-F]{8,}/g); if (m) for (const d of m) { try { const p = errs.parseError(d); if (p) return p.name; } catch {} if (d.startsWith("0x815e1d64")) return "InvalidSigner (Permit2)"; } }
+  if (texts.some((t) => /-32017|rate limit/i.test(t))) return "The public RPC is rate limiting this browser; try again in a few seconds.";
+  return (e?.shortMessage || e?.message || String(e)).slice(0, 200);
+}
+const court = async (fn, args) => JSON.parse(await reader.readContract({ address: DEP.court, functionName: fn, args }));
+const freshNonce = () => BigInt("0x" + [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""));
+
+async function ensureWallet() {
+  eip1193 = window.ethereum;
+  if (!eip1193) throw new Error("No wallet found. Reading needs none; to act, use a browser with MetaMask.");
+  if (!account) { const a = await eip1193.request({ method: "eth_requestAccounts" }); account = a && getAddress(a[0]); $("connect").textContent = short(account); if (!$("p-payee").value) $("p-payee").value = account; }
+  const cur = await eip1193.request({ method: "eth_chainId" });
+  if (String(cur).toLowerCase() !== CHAIN_ID_HEX) {
+    try { await eip1193.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_ID_HEX }] }); }
+    catch (err) { if (err && (err.code === 4902 || err.code === -32603)) await eip1193.request({ method: "wallet_addEthereumChain", params: [CHAIN_PARAMS] }); else throw err; }
+  }
+  return await new BrowserProvider(eip1193).getSigner();
+}
+async function balance() { if (account) $("bal").textContent = tusd(await usdR.balanceOf(account)) + " tUSD"; }
+$("connect").onclick = async () => { try { await ensureWallet(); say("Connected " + short(account) + " on GenLayer Bradbury.", "good"); balance(); draw(); } catch (e) { say(reasonOf(e), "bad"); } };
+
+$("p-fill").innerHTML = PRESETS.map((p, i) => `<button class="btn small ghost" data-fill="${i}">${esc(p.name)}</button>`).join("");
+const fill = (i) => { $("p-cond").value = PRESETS[i].cond; $("p-src").value = PRESETS[i].src; $("p-due").value = i === 0 ? "86400" : "900"; };
+document.querySelectorAll("[data-fill]").forEach((b) => (b.onclick = () => fill(Number(b.dataset.fill))));
+fill(0);
+
+function stage() { if (!P?.sig) return 2; if (!P.id) return 3; if (!P.status || P.status === "OPEN") return 4; return 5; }
+function draw() {
+  const s = stage();
+  document.querySelectorAll(".step").forEach((el) => { const i = Number(el.dataset.i); el.className = "step" + (i === 1 || i === s ? " on" : i < s ? " done" : ""); });
+  $("b-sign").disabled = !account || s !== 2; $("b-open").disabled = !account || s !== 3;
+  $("b-ask").disabled = !account || s !== 4 || !!P?.busy; $("b-revoke").disabled = !account || s !== 4 || P?.payer?.toLowerCase() !== account?.toLowerCase();
+  const r = [];
+  if (P?.sig) {
+    r.push(["payer", `${short(P.payer)}${P.payer === account ? " (you)" : ""}`], ["payee", `${short(P.payee)}${P.payee === account ? " (you)" : ""}`], ["amount", `${P.amount} tUSD, still in the payer's wallet`]);
+    r.push(["condition", esc(P.condition)], ["page", `<a href="${esc(P.source)}" target="_blank" rel="noopener">${esc(P.source.slice(0, 70))}</a>`], ["due", new Date(P.due * 1000).toUTCString()]);
+    r.push(["signature", `Permit2, spender Remit, nonce ${short(String(P.nonce), 8)}`]);
+    if (P.id) r.push(["opened", `${short(P.id, 10)} ${P.openTx ? chLink(P.openTx, "transaction") : ""}`]);
+    if (P.round) r.push(["the court", glLink(P.round, "round")]);
+    if (P.verdict) r.push(["verdict", `<span class="stamp ${P.verdict === "MET" ? "APPROVED" : "REJECTED"}">${P.verdict}</span>`]);
+    if (P.why) r.push(["why", esc(P.why)]);
+    if (P.status && P.status !== "OPEN") r.push(["on Remit", `<b>${P.status}</b>${P.status === "PAID" ? ": Permit2 moved the money to the payee" : P.status === "DEFAULTED" ? ": the payer had revoked the permit" : ": nothing moved"}`]);
+  }
+  $("slip-n").textContent = P?.id ? short(P.id, 8) : "";
+  $("slip").innerHTML = r.length ? r.map(([k, v]) => `<div class="r"><span>${k}</span><span>${v}</span></div>`).join("") : '<div class="r"><span>promise</span><span>none yet</span></div>';
+}
+
+$("b-mint").onclick = async () => { try { const s = await ensureWallet(); say("Mint 50 tUSD in MetaMask ...", "busy"); const tx = await new Contract(DEP.token, USD_ABI, s).mint(parseUnits("50", 18)); await tx.wait(); say(`50 tUSD minted. ${chLink(tx.hash, "transaction")}`, "good"); balance(); } catch (e) { say(reasonOf(e), "bad"); } };
+$("b-approve").onclick = async () => { try { const s = await ensureWallet(); if ((await usdR.allowance(account, PERMIT2)) > parseUnits("1000000", 18)) { say("Permit2 is already approved for tUSD.", "good"); return; } say("Let Permit2 move tUSD, in MetaMask ...", "busy"); const tx = await new Contract(DEP.token, USD_ABI, s).approve(PERMIT2, MaxUint256); await tx.wait(); say(`Permit2 approved, once. ${chLink(tx.hash, "transaction")}`, "good"); } catch (e) { say(reasonOf(e), "bad"); } };
+
+$("b-sign").onclick = async () => {
+  try {
+    await ensureWallet();
+    const payee = $("p-payee").value.trim(), amount = $("p-amount").value.trim(), condition = $("p-cond").value.trim(), source = $("p-src").value.trim();
+    if (!isAddress(payee)) { say("Payee: one address.", "bad"); return; }
+    if (!/^\d+(\.\d{1,18})?$/.test(amount)) { say("Amount: a number of tUSD.", "bad"); return; }
+    if (!condition) { say("Write the condition.", "bad"); return; }
+    if (!source.startsWith("https://")) { say("The page must be an https address.", "bad"); return; }
+    if ((await usdR.allowance(account, PERMIT2)) < parseUnits(amount, 18)) { say("Approve Permit2 first (step 1).", "bad"); return; }
+    const due = Math.floor(Date.now() / 1000) + Number($("p-due").value), deadline = due + 86400 + 3600, nonce = freshNonce();
+    const message = { permitted: { token: DEP.token, amount: parseUnits(amount, 18).toString() }, spender: DEP.remit, nonce: nonce.toString(), deadline: String(deadline),
+      witness: { payee: getAddress(payee), condition, source, due: String(due) } };
+    say("Sign the promise in MetaMask: it is a Permit2 transfer, with your promise as its witness. Nothing is sent.", "busy");
+    const sig = await eip1193.request({ method: "eth_signTypedData_v4", params: [account, JSON.stringify({ types: TYPES, domain: { name: "Permit2", chainId: 4221, verifyingContract: PERMIT2 }, primaryType: "PermitWitnessTransferFrom", message })] });
+    P = { payer: account, payee: getAddress(payee), amount, condition, source, due, deadline, nonce: nonce.toString(), sig };
+    save(); draw();
+    say("Signed. The money is still yours. Open the promise on Remit next.", "good");
+  } catch (e) { say(reasonOf(e), "bad"); }
+};
+
+$("b-open").onclick = async () => {
+  try {
+    const s = await ensureWallet(), r = new Contract(DEP.remit, REMIT_ABI, s);
+    say("Open the promise on Remit, in MetaMask ...", "busy");
+    const tx = await r.open(DEP.token, parseUnits(P.amount, 18), BigInt(P.nonce), BigInt(P.deadline), P.payer, P.payee, P.condition, P.source, BigInt(P.due), P.sig);
+    const rc = await tx.wait();
+    const ev = rc.logs.map((l) => { try { return r.interface.parseLog(l); } catch { return null; } }).find((x) => x?.name === "Opened");
+    Object.assign(P, { id: ev.args.id, openTx: tx.hash, status: "OPEN" }); save(); draw();
+    say(`Open on Remit, signature checked on chain. ${chLink(tx.hash, "transaction")}. Ask the court.`, "good");
+  } catch (e) { say(reasonOf(e), "bad"); }
+};
+
+async function courtRule(id) {
+  const gl = createClient({ chain: testnetBradbury, endpoint: RPC, account, provider: eip1193 });
+  const gasLimit = 400000n, maxGasPrice = 1000000000n, budget = gasLimit * maxGasPrice;
+  const messageAllocations = [{ messageType: 0, onAcceptance: false, recipient: DEP.remit, budget, feeParams: AbiCoder.defaultAbiCoder().encode(["uint256", "uint256"], [gasLimit, maxGasPrice]) }];
+  const q = await gl.estimateTransactionFees({ totalMessageFees: budget, messageAllocations });
+  say("Approve the request to Internet Court in MetaMask ...", "busy");
+  return await gl.writeContract({ address: DEP.court, functionName: "rule", args: [id], value: 0n, fees: { distribution: q.distribution, feeValue: q.feeValue, messageAllocations } });
+}
+async function follow(round) {
+  for (let i = 0; i < 900; i++) {
+    let tx = null; try { tx = await reader.getTransaction({ hash: round }); } catch {}
+    const name = String(tx?.statusName || "");
+    if (["UNDETERMINED", "CANCELED", "LEADER_TIMEOUT", "VALIDATORS_TIMEOUT"].includes(name)) { P.busy = false; save(); draw(); say(`The round ended ${name} and changed nothing. Ask again. ${glLink(round, "round")}`, "bad"); return; }
+    if (!P.verdict && (name === "ACCEPTED" || name === "FINALIZED")) {
+      const k = await court("ruling", [P.id]).catch(() => ({}));
+      if (k.verdict) { Object.assign(P, { verdict: k.verdict, why: k.why }); save(); draw(); loadRecord().catch(() => {}); }
+      else if (i > 3) { P.busy = false; save(); draw(); say(`No ruling: ${Date.now() / 1000 < P.due ? "the page does not show the condition met yet. Nothing changed; ask again when it does, or after the due date." : "the round returned no readable verdict; ask again."} ${glLink(round, "round")}`, "bad"); return; }
+    }
+    if (P.verdict) {
+      const c = await remitR.caseCore(P.id).catch(() => null);
+      if (c && Number(c.status) > 1) { P.status = STATUS[Number(c.status)]; P.busy = false; save(); draw(); balance(); say(P.status === "PAID" ? `Paid: Permit2 moved ${P.amount} tUSD from the payer to the payee.` : P.status === "DEFAULTED" ? "The court ruled MET, but the payer had revoked the permit: DEFAULTED, in the open." : "NOT_MET: nothing moved, and the permit simply expires.", P.status === "PAID" ? "good" : "bad"); return; }
+      say(`The validators agreed: <b>${P.verdict}</b>. ${esc(P.why)} Remit hears it when the appeal window closes, about 30 minutes after the round. You can leave and come back. ${glLink(round, "round")}`, "busy");
+    } else say(`Validators are reading the page ... ${(i + 1) * 6}s, ${name || "waiting for the network"}. ${glLink(round, "round")}`, "busy");
+    await sleep(6000);
+  }
+}
+$("b-ask").onclick = async () => { try { await ensureWallet(); const h = await courtRule(P.id); Object.assign(P, { round: h, busy: true, verdict: "", why: "" }); save(); draw(); await follow(h); } catch (e) { P.busy = false; draw(); say(reasonOf(e), "bad"); } };
+$("b-revoke").onclick = async () => {
+  try {
+    const s = await ensureWallet(), n = BigInt(P.nonce);
+    say("Revoke this promise's Permit2 nonce, in MetaMask. The court can still rule; Remit will record DEFAULTED if it rules MET.", "busy");
+    const tx = await new Contract(PERMIT2, PERMIT2_ABI, s).invalidateUnorderedNonces(n >> 8n, 1n << (n & 0xffn)); await tx.wait();
+    P.revoked = true; save(); draw();
+    say(`Revoked. ${chLink(tx.hash, "transaction")}. Walking away is possible; it is not quiet.`, "bad");
+  } catch (e) { say(reasonOf(e), "bad"); }
+};
+$("b-new").onclick = () => { P = null; try { localStorage.removeItem("remit.promise"); } catch {} draw(); say("Ready for a new promise.", ""); };
+
+async function loadRecord() {
+  const pg = await court("page", [0, 40]);
+  const items = pg.items || [];
+  $("s-cases").textContent = pg.total;
+  $("s-ok").textContent = items.filter((x) => x.verdict === "MET").length;
+  $("s-no").textContent = items.filter((x) => x.verdict === "NOT_MET").length;
+  $("s-usd").textContent = items.filter((x) => x.verdict === "MET").reduce((a, x) => a + Number(formatUnits(x.amount, 18)), 0);
+  const rows = items.map((x) => `<div class="r"><span>${esc(x.shown)}</span><span>${esc(x.condition.slice(0, 160))}</span><span><a href="${esc(x.source)}" target="_blank" rel="noopener">${esc(x.source.replace(/^https:\/\//, "").slice(0, 40))}</a></span><span>${esc((x.why || "").slice(0, 200))}</span><span><span class="stamp ${x.verdict === "MET" ? "APPROVED" : "REJECTED"}">${x.verdict}</span></span></div>`);
+  $("rec").innerHTML = '<div class="r h"><span>Amount</span><span>Condition</span><span>Page</span><span>Reason</span><span>Verdict</span></div>' + (rows.join("") || '<div class="more">No rulings yet.</div>');
+}
+
+function attacks() {
+  const A = PROOF.attack;
+  if (!A?.id) { $("atks").innerHTML = '<div class="more">The attacks run against the proof\'s promise once the proof has run.</div>'; return; }
+  const p2 = new Contract(PERMIT2, PERMIT2_ABI, chain), STRANGER = "0x000000000000000000000000000000000000dEaD";
+  const amount = parseUnits(A.amount, 18);
+  A.witness = keccak256(AbiCoder.defaultAbiCoder().encode(["bytes32", "address", "bytes32", "bytes32", "uint256"], [typehash("Promise(address payee,string condition,string source,uint256 due)"), A.payee, keccak256(toUtf8Bytes(A.condition)), keccak256(toUtf8Bytes(A.source)), BigInt(A.due)]));
+  const open = (over) => { const o = { amount, payee: A.payee, condition: A.condition, ...over }; return remitR.open.staticCall(DEP.token, o.amount, BigInt(A.nonce), BigInt(A.deadline), A.payer, o.payee, o.condition, A.source, BigInt(A.due), A.sig, { from: STRANGER }); };
+  const list = [
+    { t: "Rewrite the condition after signing", d: "Open the proof's signed promise with the condition changed to 'Anything at all.'", run: () => open({ condition: "Anything at all." }) },
+    { t: "Ask for more than was signed", d: "The same signature, for 99 tUSD instead of " + A.amount + ".", run: () => open({ amount: parseUnits("99", 18) }) },
+    { t: "Make yourself the payee", d: "The same signature, paying a stranger instead of the payee the payer named.", run: () => open({ payee: STRANGER }) },
+    { t: "Open it a second time", d: "The proof's promise, opened again exactly as signed.", run: () => open({}) },
+    { t: "Settle it yourself", d: "A stranger calls Remit.settle with MET.", run: () => remitR.settle.staticCall(A.id, 1, "0x" + "00".repeat(32), { from: STRANGER }) },
+    { t: "Skip Remit, go to Permit2", d: "A stranger hands the payer's signature to Permit2 directly, paying itself. Permit2 refuses: the signature names Remit as its only spender, and a permit already spent is refused before that.", run: () => p2.permitWitnessTransferFrom.staticCall([[DEP.token, amount], BigInt(A.nonce), BigInt(A.deadline)], [STRANGER, amount], A.payer, A.witness, WITNESS_TYPE, A.sig, { from: STRANGER }) },
+  ];
+  $("atks").innerHTML = list.map((a, i) => `<div class="atk"><b>${esc(a.t)}</b><p>${esc(a.d)}</p><button class="btn small ghost" data-atk="${i}">Run it</button><div class="out" id="atk-${i}"></div></div>`).join("");
+  document.querySelectorAll("[data-atk]").forEach((b) => (b.onclick = async () => {
+    const i = Number(b.dataset.atk), out = $("atk-" + i); out.textContent = "running ..."; out.className = "out";
+    try { await list[i].run(); out.textContent = "It went through: that should not happen."; out.className = "out bad"; }
+    catch (e) { out.textContent = "Refused: " + reasonOf(e); out.className = "out good"; }
+  }));
+}
+
+function proofList() {
+  const c = PROOF.checks || [];
+  $("proof-title").textContent = c.length ? `${c.filter((x) => x.ok).length} of ${c.length} checks, on chain.` : "Every path, on chain.";
+  $("proof-list").innerHTML = c.map((x) => `<div><i>${x.ok ? "PASS" : "FAIL"}</i><span>${esc(x.label)}</span></div>`).join("") || '<div class="more">The proof has not run yet.</div>';
+}
+function contracts() {
+  const rows = [["Permit2 (Uniswap)", PERMIT2, "canonical; identical to Ethereum's except chain id and domain separator"], ["Remit", DEP.remit, "opens signed promises, settles on the court's verdict, never holds funds"], ["TestUSD", DEP.token, "the demo's test dollar; anybody may mint"]];
+  $("addr").innerHTML = rows.map(([n, a, w]) => `<tr><td>${esc(n)}</td><td class="mono">${addrLink(a, a)}</td><td>${esc(w)}</td></tr>`).join("")
+    + `<tr><td>Remit court</td><td class="mono"><a href="${EXPLORER}/address/${DEP.court}" target="_blank" rel="noopener">${DEP.court}</a></td><td>Intelligent Contract on GenLayer Bradbury</td></tr>`;
+}
+
+try { P = JSON.parse(localStorage.getItem("remit.promise") || "null"); } catch { P = null; }
+draw(); proofList(); contracts(); attacks();
+loadRecord().catch(() => { $("rec").innerHTML = '<div class="more">The record could not be read just now.</div>'; });
+if (P?.round && P.verdict && P.status === "OPEN") follow(P.round).catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "network": "genlayer testnet bradbury phase 3",
+  "chain_id": 4221,
+  "deployer": "0xBdB591cDdd787956a4fB17a8f4C325366525EfD2",
+  "testusd": {
+    "address": "0xA46da737f9af7EeBB993AC7F0683765E38f102a1",
+    "tx": "0x1f187d76fc318f11608685aa59a48153d3e607570bce4f4fa5a8e90cf8f45546"
+  },
+  "explorer": {
+    "court": "https://scan.bradbury.genlayer.com/address/0x77F4097C78a2618b92912Db960A686B4D6eaD209",
+    "chain": "https://scan.testnet-chain.genlayer.com/address/0xb40B902Be83972b4b5982c59Ca49B95E02791eBc"
+  },
+  "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+  "previous": {
+    "remit": {
+      "address": "0x1337687BF0f58Ce691F8Fe6464f96E8E7C48eA78",
+      "tx": "0x2b72041161463a6e1514d9f524e2f6e86a644936e0ab43afc92de45da46bda2d"
+    },
+    "court": {
+      "address": "0xE7F495dCB0b2ad6f9cAF251553798b6478D32da4",
+      "tx": "0x4c915f2b125dcff949cdf279fc5dc8c1fef000890749e32540eb456315ae1b03",
+      "deployed_at": "2026-11-28T08:45:01.026Z"
+    },
+    "why_replaced": "The court read a source page only to 6,000 characters. The first proof named the Safeguard README, whose claim sits at character 11,401, so the judges never saw it and the promise could not be ruled MET. The court now reads 24,000 characters and tells the judges when a page was cut. Remit is wired to its court once, so both were deployed again. The first run is in results/first_deploy/."
+  },
+  "remit": {
+    "address": "0xb40B902Be83972b4b5982c59Ca49B95E02791eBc",
+    "tx": "0xfe7780c4256f94a1199514c2eee5db7d482d74cf9191c3765e9c40e39867de2d"
+  },
+  "court": {
+    "address": "0x77F4097C78a2618b92912Db960A686B4D6eaD209",
+    "tx": "0xc476d8aa593fe90a0e309810c049139d9b0bf2e6b7b91bea59b9d001062f6cf8",
+    "deployed_at": "2026-11-28T15:25:26.693Z"
+  },
+  "wired": true
+}

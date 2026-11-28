@@ -1,0 +1,11 @@
+{
+  "name": "remit",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Remit: pay on proof, with nothing locked. A payer signs one Uniswap Permit2 transfer whose witness is the promise; Internet Court reads the cited source and, on MET, Permit2 moves the money from the payer to the payee",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/JspIIV/remit.git" },
+  "scripts": { "test": "python tests/remit_rules.py", "verify": "node scripts/verify.mjs" },
+  "dependencies": { "ethers": "^6.17.0", "genlayer-js": "^2.1.0", "solc": "^0.8.36" }
+}

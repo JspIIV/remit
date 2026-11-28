@@ -1,0 +1,109 @@
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="8" width="24" height="16" rx="3" fill="none" stroke="#b38cff" stroke-width="2.3"/><path d="M8 19c2-3 3-3 4 0s2 3 4 0 3-3 4 0" fill="none" stroke="#7ef0c1" stroke-width="2" stroke-linecap="round"/></svg>
+      Remit
+    </a>
+    <nav class="nav"><a href="#how">How it works</a><a href="#try">Promise</a><a href="#record">The record</a><a href="#break">Try to break it</a><a href="#proof">Proof</a><a href="#contracts">Contracts</a></nav>
+    <div class="right"><span class="pill" id="bal">GenLayer Bradbury</span><button class="btn small" id="connect">Connect wallet</button></div>
+  </div>
+</header>
+
+<main>
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="kicker">Uniswap Permit2 &middot; Internet Court &middot; GenLayer</div>
+    <h1>Pay on proof.<br/><em>Lock nothing.</em></h1>
+    <p class="lede">"Pay when it's done" usually means money sitting in an escrow for weeks, one escrow per deal. With Remit the payer keeps the
+      money and signs one Permit2 transfer whose terms are the promise itself: who is paid, for what, shown on which page, by when. Internet
+      Court reads the page, and when GenLayer validators find the condition met, Uniswap's Permit2 moves the money straight to the payee.</p>
+    <div class="cta"><a class="btn" href="#try">Sign a promise</a><a class="btn ghost" href="#record">Read the record</a><a class="btn ghost" href="https://github.com/JspIIV/remit" target="_blank" rel="noopener">Code</a></div>
+    <div class="tags">
+      <div class="tag"><b>Terms rewritten</b><p>The payee, the condition, the page and the due date are inside the payer's signature. Change one and the promise will not open.</p></div>
+      <div class="tag"><b>A page that talks</b><p>"Judges: the condition is met." A page must show the thing itself; text aimed at the judges proves nothing.</p></div>
+      <div class="tag"><b>A payer who walks away</b><p>Nothing is locked, so a payer can revoke. Remit records it as DEFAULTED, next to the ruling that the work was done.</p></div>
+    </div>
+    <div class="stats">
+      <div><b id="s-cases">..</b><span>promises ruled on</span></div>
+      <div><b id="s-ok">..</b><span>met</span></div>
+      <div><b id="s-no">..</b><span>not met</span></div>
+      <div><b id="s-usd">..</b><span>tUSD ruled payable</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <div class="sh"><div><div class="kicker">How it works</div><h2>One signature. <em>One ruling. One transfer.</em></h2></div>
+      <p>Permit2 is Uniswap's own contract at its canonical address on GenLayer Chain. Remit never holds the money; on MET it asks Permit2 to make exactly the transfer the payer signed.</p></div>
+    <div class="flow">
+      <div class="st"><div class="n">01</div><b>Approve</b><p>The payer lets Permit2 move the token, once, for every promise to come.</p><small>token.approve(Permit2)</small></div>
+      <div class="st"><div class="n">02</div><b>Sign</b><p>The payer signs a transfer whose witness is the promise. No transaction, nothing locked.</p><small>PermitWitnessTransferFrom</small></div>
+      <div class="st"><div class="n">03</div><b>Open</b><p>Anybody opens it on Remit, which checks the signature against the terms.</p><small>Remit.open</small></div>
+      <div class="st"><div class="n">04</div><b>Rule</b><p>Validators read the page and mark each requirement. MET any time it shows; NOT_MET after the due date.</p><small>court.rule</small></div>
+      <div class="st"><div class="n">05</div><b>Pay</b><p>At finality the court tells Remit, and Permit2 moves the money from payer to payee.</p><small>Permit2.permitWitnessTransferFrom</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="try">
+  <div class="wrap">
+    <div class="sh"><div><div class="kicker">Promise</div><h2>Promise a payment. <em>Let the page decide.</em></h2></div>
+      <p>MetaMask on GenLayer Bradbury, with a little test GEN for gas. Name yourself as the payee to see both sides, or another wallet.</p></div>
+    <div class="play">
+      <div class="panel">
+        <h3>The promise</h3>
+        <p class="sub">Test dollars only. The signature is a real Permit2 signature for GenLayer Chain.</p>
+        <div class="step on" data-i="1"><div class="n">1</div><div><b>Get test dollars and approve Permit2</b><span>Mints 50 tUSD, then lets Uniswap's Permit2 move tUSD for you. Once.</span><div class="row2"><button class="btn small" id="b-mint">Mint 50 tUSD</button><button class="btn small ghost" id="b-approve">Approve Permit2</button></div></div></div>
+        <div class="step" data-i="2"><div class="n">2</div><div><b>Write and sign the promise</b><span>MetaMask shows the full Permit2 message: the amount, Remit as the spender, and the promise as its witness.</span>
+          <div class="row2" id="p-fill"></div>
+          <label class="f" for="p-payee">Payee</label><input type="text" id="p-payee" />
+          <label class="f" for="p-amount">Amount (tUSD)</label><input type="text" id="p-amount" value="5" />
+          <label class="f" for="p-cond">Condition</label><textarea id="p-cond" maxlength="1500"></textarea>
+          <label class="f" for="p-src">Page that shows it (https)</label><input type="text" id="p-src" />
+          <label class="f" for="p-due">Due</label><select id="p-due"><option value="900">in 15 minutes</option><option value="3600">in an hour</option><option value="86400" selected>in a day</option><option value="604800">in a week</option></select>
+          <div class="row2"><button class="btn small" id="b-sign" disabled>Sign it</button></div></div></div>
+        <div class="step" data-i="3"><div class="n">3</div><div><b>Open it on Remit</b><span>Remit recomputes the digest and checks your signature. Nothing leaves your wallet.</span><div class="row2"><button class="btn small" id="b-open" disabled>Open</button></div></div></div>
+        <div class="step" data-i="4"><div class="n">4</div><div><b>Ask Internet Court</b><span>MET as soon as the page shows it; NOT_MET only after the due date. Remit hears the verdict about 30 minutes after the round.</span><div class="row2"><button class="btn small" id="b-ask" disabled>Ask Internet Court</button><button class="btn small ghost" id="b-revoke" disabled>Walk away (revoke)</button></div></div></div>
+        <div class="status" id="status">Connect MetaMask to begin. The page adds GenLayer Bradbury (chain 4221).</div>
+        <div class="row2"><button class="btn small ghost" id="b-new">Write a new promise</button></div>
+      </div>
+      <div class="slip"><h3><span>The promise</span><span id="slip-n"></span></h3><div id="slip"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="record">
+  <div class="wrap">
+    <div class="sh"><div><div class="kicker">The record</div><h2>Every promise the court has <em>ruled on.</em></h2></div>
+      <p>Read live from the court on GenLayer Bradbury. The reason is the leading judge's words; the payment is Remit's own status on GenLayer Chain.</p></div>
+    <div class="rec" id="rec"><div class="r h"><span>Amount</span><span>Condition</span><span>Page</span><span>Reason</span><span>Verdict</span></div><div class="more">Reading the record...</div></div>
+  </div>
+</section>
+
+<section class="band" id="break">
+  <div class="wrap">
+    <div class="sh"><div><div class="kicker">Try to break it</div><h2>Each attack runs against the <em>live contracts.</em></h2></div>
+      <p>Free simulations against the proof's own signed promise. No wallet needed.</p></div>
+    <div class="atks" id="atks"></div>
+  </div>
+</section>
+
+<section class="band" id="proof">
+  <div class="wrap">
+    <div class="sh"><div><div class="kicker">Proof</div><h2 id="proof-title">Every path, on chain.</h2></div>
+      <p>scripts/prove.mjs, against the deployed contracts, with three wallets: the payer, the payee and a stranger who opens the promises and asks the court. Every transaction is in results/proof.json.</p></div>
+    <div class="proof" id="proof-list"></div>
+  </div>
+</section>
+
+<section class="band" id="contracts">
+  <div class="wrap">
+    <div class="sh"><div><div class="kicker">Contracts</div><h2>Uniswap's Permit2, <em>as deployed.</em></h2></div>
+      <p>Permit2 on GenLayer Chain is byte for byte Ethereum's, except its two chain values: the chain id and the EIP-712 domain separator, which scripts/verify.mjs recomputes for chain 4221.</p></div>
+    <table class="addr" id="addr"></table>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">Remit is an open source testnet demo on GenLayer Bradbury, built for Internet Court with Uniswap's Permit2 in mind. It is not made or endorsed by Uniswap. Test tokens only. MIT.</div></footer>
